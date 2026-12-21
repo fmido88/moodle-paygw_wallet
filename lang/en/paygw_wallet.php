@@ -32,3 +32,4 @@ $string['gatewaydescription'] = 'Pay with wallet balance.';
 $string['walletnotforwallet'] = 'Cannot use wallet to pay for wallet, please choose another gateway.';
 $string['noenoughbalance'] = 'No enough balance.';
 $string['paymentsuccessfull'] = 'Payment processed successfully, you will be redirected now <a href="{$a}">Go now</a>';
+$string['privacy:metadata'] = 'The Pay with wallet gateway does not store any personal data itself. Payments and wallet transactions are stored by the core payment subsystem and the enrol_wallet plugin.';
