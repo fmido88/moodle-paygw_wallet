@@ -60,9 +60,9 @@ export const process = async(component, paymentArea, itemId, description) => {
  * @param {string} paymentArea
  * @param {integer} itemId
  * @param {string} description
- * @returns {Object}
+ * @returns {Promise<Object>}
  */
-async function processPayment(component, paymentArea, itemId, description)  {
+function processPayment(component, paymentArea, itemId, description) {
     let requests = Ajax.call([{
         methodname: 'paygw_wallet_process',
         args: {
@@ -72,8 +72,7 @@ async function processPayment(component, paymentArea, itemId, description)  {
             description: description,
         }
     }]);
-    let response = await requests[0];
-    return response;
+    return requests[0];
 }
 
 /**
