@@ -22,7 +22,8 @@ use core_external\external_single_structure;
 use core_external\external_value;
 use core_payment\helper;
 use enrol_wallet\local\wallet\balance_op;
-use mod_assign\external\external_api;
+use core_external\external_api;
+use core\lock\lock_config;
 
 /**
  * Class process
@@ -33,11 +34,16 @@ use mod_assign\external\external_api;
  */
 class process extends external_api {
     /**
+     * Components whose payments can never be made from the wallet (they top up the wallet).
+     * @var string[]
+     */
+    public const WALLET_COMPONENTS = ['enrol_wallet', 'auth_wallet', 'availability_wallet'];
+
+    /**
      * Processing payment parameters.
      * @return external_function_parameters
      */
     public static function process_payment_parameters() {
-        self::class;
         return new external_function_parameters([
             'component'   => new external_value(PARAM_COMPONENT, 'The component at which the payment belongs to.'),
             'paymentarea' => new external_value(PARAM_AREA, 'The payment area'),
@@ -54,7 +60,7 @@ class process extends external_api {
      * @return array{success: bool, url: string|array{success: bool}}
      */
     public static function process_payment($component, $paymentarea, $itemid, $description) {
-        global $USER;
+        global $USER, $DB;
         [
             'component'   => $component,
             'paymentarea' => $paymentarea,
@@ -64,35 +70,74 @@ class process extends external_api {
 
         self::validate_context(system::instance());
 
-        $payable = helper::get_payable($component, $paymentarea, $itemid);
-        $balance = new balance_op();
-
-        if ($payable->get_amount() > $balance->get_valid_balance()) {
+        // Never let the wallet pay for the wallet: paying a wallet top up from the wallet would create money.
+        // The client script checks this too, but only the server can enforce it.
+        if (in_array($component, self::WALLET_COMPONENTS, true)) {
             return [
                 'success' => false,
-                'reason'  => get_string('noenoughbalance', 'paygw_wallet'),
+                'reason'  => get_string('walletnotforwallet', 'paygw_wallet'),
             ];
         }
 
-        $balance->debit($payable->get_amount(), balance_op::OTHER, 0, $description);
+        // One payment at a time for the same user, so two clicks cannot both pass the balance check.
+        $lock = lock_config::get_lock_factory('paygw_wallet')->get_lock('user_' . $USER->id, 10);
+        if (!$lock) {
+            return [
+                'success' => false,
+                'reason'  => get_string('paymentbusy', 'paygw_wallet'),
+            ];
+        }
 
-        $paymentid = helper::save_payment(
-            $payable->get_account_id(),
-            $component,
-            $paymentarea,
-            $itemid,
-            $USER->id,
-            $payable->get_amount(),
-            $payable->get_currency(),
-            'wallet'
-        );
-        helper::deliver_order(
-            $component,
-            $paymentarea,
-            $itemid,
-            $paymentid,
-            $USER->id
-        );
+        try {
+            $payable = helper::get_payable($component, $paymentarea, $itemid);
+            $amount = $payable->get_amount();
+            $balance = new balance_op($USER->id);
+
+            if ($amount > $balance->get_valid_balance()) {
+                return [
+                    'success' => false,
+                    'reason'  => get_string('noenoughbalance', 'paygw_wallet'),
+                ];
+            }
+
+            $description = shorten_text($description, 200);
+
+            // The debit, the saved payment and the delivery succeed or fail together.
+            $transaction = $DB->start_delegated_transaction();
+            if (!$balance->debit($amount, balance_op::OTHER, 0, $description)) {
+                $transaction->allow_commit();
+                return [
+                    'success' => false,
+                    'reason'  => get_string('noenoughbalance', 'paygw_wallet'),
+                ];
+            }
+
+            $paymentid = helper::save_payment(
+                $payable->get_account_id(),
+                $component,
+                $paymentarea,
+                $itemid,
+                $USER->id,
+                $amount,
+                $payable->get_currency(),
+                'wallet'
+            );
+            helper::deliver_order(
+                $component,
+                $paymentarea,
+                $itemid,
+                $paymentid,
+                $USER->id
+            );
+            $transaction->allow_commit();
+        } catch (\Throwable $e) {
+            if (!empty($transaction) && !$transaction->is_disposed()) {
+                $transaction->rollback($e);
+            }
+            throw $e;
+        } finally {
+            $lock->release();
+        }
 
         $successurl = helper::get_success_url(
             $component,
