@@ -16,6 +16,9 @@
 
 namespace paygw_wallet\external;
 
+use core_external\external_api;
+use enrol_wallet\local\config;
+use enrol_wallet\local\wallet\balance;
 use enrol_wallet\local\wallet\balance_op;
 
 /**
@@ -25,9 +28,10 @@ use enrol_wallet\local\wallet\balance_op;
  * @category   test
  * @copyright  2026 Mohammad Farouk <phun.for.physics@gmail.com>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \paygw_wallet\external\process
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(process::class)]
 final class process_test extends \advanced_testcase {
-
     /**
      * The wallet can never pay for wallet top ups, whatever the client script does.
      */
@@ -59,5 +63,112 @@ final class process_test extends \advanced_testcase {
             ['enrol_wallet', 'auth_wallet', 'availability_wallet'],
             process::WALLET_COMPONENTS
         );
+    }
+
+    /**
+     * Create a course with a fee enrolment that can be paid by the wallet, and log in a user with a balance.
+     *
+     * @param float  $balance  the balance of the user
+     * @param string $currency the currency of the course fee, the wallet uses EGP
+     * @param string $gateways gateways enabled in the payment account
+     * @return array the user, the course and the enrolment instance id
+     */
+    private function create_fee_course(float $balance, string $currency = 'EGP', string $gateways = 'wallet'): array {
+        $this->resetAfterTest();
+        \core\plugininfo\paygw::enable_plugin('wallet', 1);
+        config::make()->currency = 'EGP';
+
+        $generator = $this->getDataGenerator();
+        $account = $generator->get_plugin_generator('core_payment')->create_payment_account(['gateways' => $gateways]);
+        $course = $generator->create_course();
+        $instanceid = enrol_get_plugin('fee')->add_instance($course, [
+            'status'     => ENROL_INSTANCE_ENABLED,
+            'customint1' => $account->get('id'),
+            'cost'       => 60,
+            'currency'   => $currency,
+            'roleid'     => 5,
+        ]);
+
+        $user = $generator->create_user();
+        if ($balance > 0) {
+            (new balance_op($user->id))->credit($balance, balance_op::OTHER, 0, 'test');
+        }
+        $this->setUser($user);
+
+        return [$user, $course, $instanceid];
+    }
+
+    /**
+     * Check that nothing was charged, recorded or delivered.
+     *
+     * @param \stdClass $user
+     * @param \stdClass $course
+     * @param float     $balance the balance before the payment
+     */
+    private function assert_not_paid(\stdClass $user, \stdClass $course, float $balance): void {
+        global $DB;
+        $this->assertEquals($balance, (new balance($user->id))->get_valid_balance());
+        $this->assertSame(0, $DB->count_records('payments', ['userid' => $user->id]));
+        $this->assertFalse(is_enrolled(\core\context\course::instance($course->id), $user));
+    }
+
+    /**
+     * A payment takes the cost, records the payment and delivers the order.
+     */
+    public function test_payment(): void {
+        global $DB;
+        [$user, $course, $instanceid] = $this->create_fee_course(100);
+
+        $result = process::process_payment('enrol_fee', 'fee', $instanceid, 'Course fee');
+        $result = external_api::clean_returnvalue(process::process_payment_returns(), $result);
+
+        $this->assertTrue($result['success']);
+        $this->assertStringContainsString('/course/view.php?id=' . $course->id, $result['url']);
+        $this->assertEquals(40, (new balance($user->id))->get_valid_balance());
+        $this->assertTrue(is_enrolled(\core\context\course::instance($course->id), $user));
+
+        $payment = $DB->get_record('payments', ['userid' => $user->id], '*', MUST_EXIST);
+        $this->assertSame('wallet', $payment->gateway);
+        $this->assertEquals(60, $payment->amount);
+        $this->assertSame('EGP', $payment->currency);
+    }
+
+    /**
+     * A balance lower than the cost pays nothing.
+     */
+    public function test_not_enough_balance(): void {
+        [$user, $course, $instanceid] = $this->create_fee_course(59);
+
+        $result = process::process_payment('enrol_fee', 'fee', $instanceid, 'Course fee');
+
+        $this->assertFalse($result['success']);
+        $this->assertSame(get_string('noenoughbalance', 'paygw_wallet'), $result['reason']);
+        $this->assert_not_paid($user, $course, 59);
+    }
+
+    /**
+     * An item priced in another currency cannot be paid with the same number of units of the wallet currency.
+     */
+    public function test_other_currency(): void {
+        [$user, $course, $instanceid] = $this->create_fee_course(100, 'USD');
+
+        $result = process::process_payment('enrol_fee', 'fee', $instanceid, 'Course fee');
+
+        $this->assertFalse($result['success']);
+        $this->assertSame(get_string('gatewaynotavailable', 'paygw_wallet'), $result['reason']);
+        $this->assert_not_paid($user, $course, 100);
+    }
+
+    /**
+     * The wallet pays only for the payment accounts that have it enabled.
+     */
+    public function test_account_without_wallet(): void {
+        [$user, $course, $instanceid] = $this->create_fee_course(100, 'EGP', 'paypal');
+
+        $result = process::process_payment('enrol_fee', 'fee', $instanceid, 'Course fee');
+
+        $this->assertFalse($result['success']);
+        $this->assertSame(get_string('gatewaynotavailable', 'paygw_wallet'), $result['reason']);
+        $this->assert_not_paid($user, $course, 100);
     }
 }

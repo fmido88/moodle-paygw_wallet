@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * External functions and service declaration for Pay witb wallet
+ * External functions and service declaration for Pay with wallet
  *
  * Documentation: {@link https://moodledev.io/docs/apis/subsystems/external/description}
  *

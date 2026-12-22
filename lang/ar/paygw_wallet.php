@@ -24,11 +24,12 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-$string['pluginname'] = 'الدفع بالمحفظة';
-$string['gatewayname'] = 'المحفظة';
 $string['gatewaydescription'] = 'الدفع من رصيد المحفظة.';
-$string['walletnotforwallet'] = 'لا يمكن استخدام المحفظة للدفع لشحن المحفظة، من فضلك اختر بوابة دفع أخرى.';
+$string['gatewayname'] = 'المحفظة';
+$string['gatewaynotavailable'] = 'لا يمكن استخدام المحفظة للدفع مقابل هذا العنصر.';
 $string['noenoughbalance'] = 'الرصيد غير كافٍ.';
 $string['paymentbusy'] = 'هناك عملية دفع أخرى لك قيد المعالجة، من فضلك حاول مرة أخرى بعد قليل.';
 $string['paymentsuccessfull'] = 'تمت عملية الدفع بنجاح، سيتم تحويلك الآن <a href="{$a}">اذهب الآن</a>';
+$string['pluginname'] = 'الدفع بالمحفظة';
 $string['privacy:metadata'] = 'بوابة الدفع بالمحفظة لا تخزن أي بيانات شخصية بنفسها. المدفوعات ومعاملات المحفظة تخزنها منظومة الدفع الأساسية وإضافة enrol_wallet.';
+$string['walletnotforwallet'] = 'لا يمكن استخدام المحفظة للدفع لشحن المحفظة، من فضلك اختر بوابة دفع أخرى.';

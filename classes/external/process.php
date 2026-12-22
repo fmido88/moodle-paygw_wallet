@@ -51,6 +51,7 @@ class process extends external_api {
             'description' => new external_value(PARAM_TEXT, 'Item description.'),
         ]);
     }
+
     /**
      * Process the payment with wallet.
      * @param  string $component
@@ -66,7 +67,10 @@ class process extends external_api {
             'paymentarea' => $paymentarea,
             'itemid'      => $itemid,
             'description' => $description,
-        ] = self::validate_parameters(self::process_payment_parameters(), compact('component', 'paymentarea', 'itemid', 'description'));
+        ] = self::validate_parameters(
+            self::process_payment_parameters(),
+            compact('component', 'paymentarea', 'itemid', 'description')
+        );
 
         self::validate_context(system::instance());
 
@@ -97,6 +101,15 @@ class process extends external_api {
                 return [
                     'success' => false,
                     'reason'  => get_string('noenoughbalance', 'paygw_wallet'),
+                ];
+            }
+
+            // The amount is only valid in the currency of the wallet and for an account that uses this gateway.
+            // The payment dialogue shows only valid gateways, but the request may not come from it.
+            if (!in_array('wallet', helper::get_available_gateways($component, $paymentarea, $itemid), true)) {
+                return [
+                    'success' => false,
+                    'reason'  => get_string('gatewaynotavailable', 'paygw_wallet'),
                 ];
             }
 

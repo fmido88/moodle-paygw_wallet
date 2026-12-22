@@ -19,14 +19,13 @@ namespace paygw_wallet;
 use enrol_wallet\local\wallet\balance;
 
 /**
- * The gateway class for Pay witb wallet payment gateway
+ * The gateway class for Pay with wallet payment gateway
  *
  * @package    paygw_wallet
  * @copyright  2025 Mohammad Farouk <phun.for.physics@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class gateway extends \core_payment\gateway {
-
     /**
      * Configuration form for the gateway instance
      *
@@ -71,7 +70,11 @@ class gateway extends \core_payment\gateway {
      * @param array $files
      * @param array $errors form errors (passed by reference)
      */
-    public static function validate_gateway_form(\core_payment\form\account_gateway $form,
-                                                 \stdClass $data, array $files, array &$errors): void {
+    public static function validate_gateway_form(
+        \core_payment\form\account_gateway $form,
+        \stdClass $data,
+        array $files,
+        array &$errors
+    ): void {
     }
 }
