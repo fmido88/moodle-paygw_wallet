@@ -135,13 +135,10 @@ class process extends external_api {
                 $payable->get_currency(),
                 'wallet'
             );
-            helper::deliver_order(
-                $component,
-                $paymentarea,
-                $itemid,
-                $paymentid,
-                $USER->id
-            );
+            if (!static::deliver($component, $paymentarea, (int)$itemid, $paymentid)) {
+                // Not delivered: the student keeps the money.
+                throw new \moodle_exception('deliveryfailed', 'paygw_wallet');
+            }
             $transaction->allow_commit();
         } catch (\Throwable $e) {
             if (!empty($transaction) && !$transaction->is_disposed()) {
@@ -162,6 +159,21 @@ class process extends external_api {
             'success' => true,
             'url'     => $successurl->out(false),
         ];
+    }
+
+    /**
+     * Give the current user what was paid for.
+     *
+     * @param  string $component
+     * @param  string $paymentarea
+     * @param  int    $itemid
+     * @param  int    $paymentid
+     * @return bool   false if it cannot be delivered.
+     */
+    protected static function deliver(string $component, string $paymentarea, int $itemid, int $paymentid): bool {
+        global $USER;
+
+        return helper::deliver_order($component, $paymentarea, $itemid, $paymentid, $USER->id);
     }
 
     /**

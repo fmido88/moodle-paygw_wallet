@@ -25,6 +25,7 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+$string['deliveryfailed'] = 'The item could not be delivered, and nothing was charged. Please contact the site support.';
 $string['gatewaydescription'] = 'Pay with wallet balance.';
 $string['gatewayname'] = 'Wallet';
 $string['gatewaynotavailable'] = 'The wallet cannot be used to pay for this item.';

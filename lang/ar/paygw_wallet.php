@@ -24,6 +24,7 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+$string['deliveryfailed'] = 'تعذر تسليم العنصر ولم يتم خصم أي مبلغ. من فضلك تواصل مع الدعم الفني للموقع.';
 $string['gatewaydescription'] = 'الدفع من رصيد المحفظة.';
 $string['gatewayname'] = 'المحفظة';
 $string['gatewaynotavailable'] = 'لا يمكن استخدام المحفظة للدفع مقابل هذا العنصر.';

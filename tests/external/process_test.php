@@ -171,4 +171,28 @@ final class process_test extends \advanced_testcase {
         $this->assertSame(get_string('gatewaynotavailable', 'paygw_wallet'), $result['reason']);
         $this->assert_not_paid($user, $course, 100);
     }
+
+    /**
+     * The item says that it was not delivered: the money stays in the wallet and no payment is saved.
+     */
+    public function test_delivery_refused(): void {
+        [$user, $course, $instanceid] = $this->create_fee_course(100);
+        // The test needs a real rollback, the reset by rollback of the test would hide it.
+        $this->preventResetByRollback();
+        $process = new class extends process {
+            #[\Override]
+            protected static function deliver(string $component, string $paymentarea, int $itemid, int $paymentid): bool {
+                return false;
+            }
+        };
+
+        try {
+            $process::process_payment('enrol_fee', 'fee', $instanceid, 'Course fee');
+            $this->fail('The refused delivery is an error.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('deliveryfailed', $e->errorcode);
+        }
+
+        $this->assert_not_paid($user, $course, 100);
+    }
 }

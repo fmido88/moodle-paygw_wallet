@@ -1,5 +1,8 @@
 # Pay with wallet #
 
+## Unreleased ##
+- If the item reports that it could not be delivered, the payment is cancelled and the money stays in the wallet. It was taken anyway.
+
 ## V 6.0.1 ##
 - The server checks that the item is priced in the currency of the wallet and that its payment account has the wallet gateway enabled. Before, a request made outside the payment dialogue could pay a price in another currency with the same number of units of the wallet currency.
 - The server refuses to pay for a wallet top up from the wallet. Before, only the page checked it.
