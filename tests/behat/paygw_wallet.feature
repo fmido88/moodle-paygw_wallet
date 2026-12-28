@@ -45,6 +45,7 @@ Feature: Pay for a course with the wallet balance
   Scenario: A student without enough balance is not charged
     Given I am on the "Course 1" "course" page logged in as "poor"
     And I press "Select payment type"
+    And I should see "Wallet" in the "Select payment type" "dialogue"
     When I click on "Proceed" "button" in the "Select payment type" "dialogue"
     Then I should see "No enough balance."
     And the wallet balance of "poor" should be "10"
@@ -52,4 +53,5 @@ Feature: Pay for a course with the wallet balance
   Scenario: The wallet is not offered to a student without balance
     Given I am on the "Course 1" "course" page logged in as "empty"
     When I press "Select payment type"
-    Then I should not see "Pay with wallet balance." in the "Select payment type" "dialogue"
+    Then I should see "There is no payment gateway that can be used." in the "Select payment type" "dialogue"
+    And I should not see "Pay with wallet balance." in the "Select payment type" "dialogue"
